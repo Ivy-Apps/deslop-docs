@@ -29,6 +29,7 @@ Glob with support for `{{FileName}}` (PascalCase), `{{fileName}}` (camelCase),
   exists:
     - "{{TARGET_DIR}}/{{FileName}}View" # requires UserAuthView.tsx
     - "{{TARGET_DIR}}/data/{{file-name}}-repo" # requires data/user-auth-repo.ts
+    - "{{TARGET_DIR}}/{{FILE_NAME}}_CONFIG" # requires USER_AUTH_CONFIG.ts
 ```
 
 ### `forbidden` clause
@@ -57,3 +58,7 @@ Restricts the `target` module from using what's `forbidden`.
 #### `uses: import`
 
 ### `exists` claude
+
+### Rule metadata (making complete rules)
+
+### Rulebook (a set of rules)
