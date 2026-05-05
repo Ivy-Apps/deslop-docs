@@ -33,7 +33,24 @@ Glob with support for `{{FileName}}` (PascalCase), `{{fileName}}` (camelCase),
 
 ### `forbidden` clause
 
+Restricts the `target` module from using what's `forbidden`.
+
 #### `forbidden: import`
+
+```yaml
+- id: no-http-in-views
+  target: "@/features/**/*View"
+  forbidden:
+    - import: "@/data/http-client"
+```
+
+```yaml
+- id: no-react-in-data-layer
+  target: "@/data/**"
+  forbidden:
+    - import: "react"
+      transitive: true # forbids indirect import, too!
+```
 
 ### `uses` clause
 
