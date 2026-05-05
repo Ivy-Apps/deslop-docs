@@ -15,21 +15,29 @@ instead of `src/lib/util.ts`).
 ```yaml
 - id: routes-rule
   target: "@/app/api/**/route" # all API routes in src/app/api
-  exclude: "**/*.spec" # exclude test files
+  exclude: "**/*.spec" # exclude test files from the target
+  # the rule will apply to all routes excluding their tests
 ```
+
+> final target = target - excludes
+> The rule is applied on a module only if: 1) the module matches target and 2) the module does **not** match any of the excludes.
 
 #### Glob+ (Glob + variables)
 
 Glob with support for `{{FileName}}` (PascalCase), `{{fileName}}` (camelCase),
-`{{file-name}}` (kebab-case), `{{FILE_NAME}}` (CONSTANT_CASE) variables.
+`{{file-name}}` (kebab-case), `{{FILE_NAME}}` (CONSTANT_CASE) variables. This allows for targeting enforcing specific naming conventions for your TypeScript modules.
 
 ```yaml
 - id: repo-viewmodel-view
   target: "@/features/**/use{{FileName}}ViewModel" # matches useUserAuthViewModel.ts
+  # the target all modules starting with "use" then having PascalCase "UserAuth"
+  # and having "ViewModel" suffix
   exists:
     - "{{TARGET_DIR}}/{{FileName}}View" # requires UserAuthView.tsx
     - "{{TARGET_DIR}}/data/{{file-name}}-repo" # requires data/user-auth-repo.ts
+    # must have the same words as the target but kebab-case
     - "{{TARGET_DIR}}/{{FILE_NAME}}_CONFIG" # requires USER_AUTH_CONFIG.ts
+    # same words as the target but in CONSTANT_CASE
 ```
 
 ### `forbidden` clause
@@ -54,6 +62,8 @@ Restricts the `target` module from using what's `forbidden`.
 ```
 
 ### `uses` clause
+
+Forces the `target` TypeScript module to use something.
 
 #### `uses: import`
 
