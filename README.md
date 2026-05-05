@@ -58,14 +58,27 @@ Restricts the `target` module from using what's `forbidden`.
   target: "@/data/**"
   forbidden:
     - import: "react"
-      transitive: true # forbids indirect import, too!
+      transitive: true # forbids indirect imports, too!
+  # e.g. violation: @/data/auth-repo -> @/lib/common -> @/components/input -> react
 ```
 
 ### `uses` clause
 
-Forces the `target` TypeScript module to use something.
+Forces the `target` TypeScript module to use (have) something.
 
 #### `uses: import`
+
+Requires the target module to import another module matching the "uses" pattern.
+
+```yaml
+- id: container-wires-view-viewmodel
+  target: "@/features/**/{{FileName}}"Container" # e.g. AuthNewUserContainer
+  uses:
+   - import: "{{TARGET_DIR}}/{{FileName}}View"
+     # the container must import from 'AuthNewUserView'
+   - import: "{{TARGET_DIR}}/use{{FileName}}ViewModel"
+     # the container must import from 'useAuthNewUserViewModel'
+```
 
 ### `exists` claude
 
