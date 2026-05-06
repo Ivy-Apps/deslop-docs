@@ -40,23 +40,23 @@ Glob with support for `{{FileName}}` (PascalCase), `{{fileName}}` (camelCase),
     # same words as the target but in CONSTANT_CASE
 ```
 
-### `forbidden` clause
+### `forbids` clause
 
-Restricts the `target` module from using what's `forbidden`.
+Restricts the `target` module from using what's forbidden.
 
-#### `forbidden: import`
+#### `forbids: import`
 
 ```yaml
 - id: no-http-in-views
   target: "@/features/**/*View"
-  forbidden:
+  forbids:
     - import: "@/data/http-client"
 ```
 
 ```yaml
 - id: no-react-in-data-layer
   target: "@/data/**"
-  forbidden:
+  forbids:
     - import: "react"
       transitive: true # forbids indirect imports, too!
   # e.g. violation: @/data/auth-repo -> @/lib/common -> @/components/input -> react
@@ -81,6 +81,19 @@ Requires the target module to import another module matching the "uses" pattern.
 ```
 
 ### `exists` claude
+
+Require a given TS module to exist. Usually built relative to the target.
+
+```yaml
+- id: views-have-storybook-and-viewmodel
+  target: "**/{{FileName}}View" # e.g. features/HomeView
+  exists:
+    - "{{TARGET_DIR}}/{{FileName}}View.stories" # must have features/HomeView.stories
+    - "{{TARGET_DIR}}/use{{FileName}}ViewModel" # must have features/useHomeViewModel
+```
+
+> [!NOTE]
+> Glob `*` and `**` can't be used for `exists` because we assert for single unique file.
 
 ### Rule metadata (making complete rules)
 
