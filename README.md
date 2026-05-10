@@ -20,7 +20,7 @@ rules:
     fix: How to fix a violation
 ```
 
-Required fields: `id`, `name`, `description`, `rules`.
+Each rulebook require fields: `id`, `name`, `description`, `rules`.
 Each rule requires: `id`, `description`, `target`, `fix`.
 
 ---
