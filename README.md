@@ -157,8 +157,8 @@ Requires a module file to exist at a given path.
 
 ```yaml
 exists:
-  - "{{TARGET_DIR}}/{{FileName}}View.stories"
-  - "{{TARGET_DIR}}/use{{FileName}}ViewModel.spec"
+  - module: "{{TARGET_DIR}}/{{FileName}}View.stories"
+  - module: "{{TARGET_DIR}}/use{{FileName}}ViewModel.spec"
 ```
 
 > Wildcards (`*`, `**`) are **not allowed** in `exists` patterns — each entry must resolve to a single deterministic path.
@@ -220,7 +220,7 @@ rules:
     description: Every ViewModel must have a corresponding spec file.
     target: "@/features/**/use{{FileName}}ViewModel"
     exists:
-      - "{{TARGET_DIR}}/use{{FileName}}ViewModel.spec"
+      - module: "{{TARGET_DIR}}/use{{FileName}}ViewModel.spec"
     fix: Create use{{FileName}}ViewModel.spec.ts in the same directory.
 
   - id: data-layer-no-react
