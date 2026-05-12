@@ -1,10 +1,16 @@
 # Deslop
 
+[![npm](https://img.shields.io/npm/v/%40ivy-apps%2Fdeslop)](https://www.npmjs.com/package/@ivy-apps/deslop)
+[![npm downloads](https://img.shields.io/npm/dw/%40ivy-apps%2Fdeslop)](https://www.npmjs.com/package/@ivy-apps/deslop)
+[![Haskell](https://img.shields.io/badge/Haskell-5e5086?logo=haskell&logoColor=white)](https://www.haskell.org/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-3178c6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+
 Enforce any architecture across your TypeScript codebase with YAML rules.
 
 Deslop works with **module IDs** — aliased paths like `@/features/home/HomeView` instead of relative ones. Drop rules in `deslop/rules/*.yaml` and run `deslop check`.
 
-Browse production-ready example rulebooks in [`deslop/rules/`](./deslop/rules/).
+> [!TIP]
+> Browse production-ready example rulebooks for MVI, Clean Architecture, Feature Sliced Design, Next.js App Router, and more in [`deslop/rules/`](./deslop/rules/).
 
 ---
 
@@ -40,7 +46,8 @@ npx @ivy-apps/deslop check .
 | `deslop fix <project>` | Auto-fix violations where possible |
 | `deslop baseline <project>` | Write `deslop/baseline.yaml` to silence current violations |
 
-> **Baseline tip:** use `baseline` for known true positives you're not fixing right now. For false positives, narrow the rule with `exclude` instead.
+> [!TIP]
+> Use `baseline` for known true positives you're not fixing right now. For false positives, narrow the rule with `exclude` instead.
 
 ---
 
@@ -243,12 +250,15 @@ forbids:
   - import: "@/**/components/**/*"
 ```
 
-> **Forbid a function call** 🚧
-> ```yaml
-> forbids:
->   - functional-call: fetch   # not yet enforced
-> ```
-> *Under construction — `functional-call` is parsed but not yet enforced.*
+**Forbid a function call:**
+
+```yaml
+forbids:
+  - functional-call: fetch
+```
+
+> [!WARNING]
+> `functional-call` is not yet enforced — the syntax is parsed but violations are not reported.
 
 ---
 
@@ -298,7 +308,8 @@ exists:
   - module: "{{TARGET_DIR}}/use{{FileName}}ViewModel.spec"
 ```
 
-> Wildcards (`*`, `**`) are **not allowed** in `exists` patterns — each entry must resolve to a single deterministic path.
+> [!NOTE]
+> Wildcards (`*`, `**`) are not allowed in `exists` patterns — each entry must resolve to a single deterministic path.
 
 ---
 
