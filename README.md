@@ -4,6 +4,8 @@ Enforce any architecture across your TypeScript codebase with YAML rules.
 
 Deslop works with **module IDs** — aliased paths like `@/features/home/HomeView` instead of relative ones. Drop rules in `deslop/rules/*.yaml` and run `deslop check`.
 
+Browse production-ready example rulebooks in [`deslop/rules/`](./deslop/rules/).
+
 ---
 
 ## Quick Start
