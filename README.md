@@ -51,8 +51,10 @@ id: mvi
 name: MVI Architecture
 description: >-
   Enforces the Model-View-Intent pattern: Containers wire View and ViewModel,
-  Views are pure rendering components, ViewModels hold logic without UI dependencies.
+  Views are pure rendering components, ViewModels hold logic without UI dependencies,
+  and features stay isolated from each other.
 rules:
+  # uses: require specific imports
   - id: container-wires-view-and-viewmodel
     description: The Container wires the View with its ViewModel.
     target: "@/features/**/{{FileName}}Container"
@@ -63,20 +65,13 @@ rules:
       Create a consistently named View and useViewModel hook for the feature
       and wire them in the Container.
 
+  # exists: require companion files
   - id: view-has-storybook
     description: Each View must have a Storybook story.
     target: "@/features/**/{{FileName}}View"
     exists:
       - module: "{{TARGET_DIR}}/{{FileName}}View.stories"
     fix: Add a Storybook at the same directory for the view.
-
-  - id: view-no-data-layer
-    description: Views are pure rendering. They must not import repositories or call the HTTP client.
-    target: "@/features/**/*View"
-    forbids:
-      - import: "**/*.repository"
-      - import: "@/lib/api/client"
-    fix: Pass data through props from the ViewModel instead.
 
   - id: viewmodel-has-spec
     description: Each ViewModel must have a test.
@@ -85,13 +80,16 @@ rules:
       - module: "{{TARGET_DIR}}/use{{FileName}}ViewModel.spec"
     fix: Add a spec file in the same directory.
 
-  - id: viewmodel-no-direct-http
-    description: ViewModels must delegate HTTP calls to repositories, not call the client directly.
-    target: "@/features/**/use*ViewModel"
+  # forbids (direct): block specific direct imports
+  - id: view-no-data-layer
+    description: Views are pure rendering. They must not import repositories or call the HTTP client.
+    target: "@/features/**/*View"
     forbids:
+      - import: "**/*.repository"
       - import: "@/lib/api/client"
-    fix: Move the HTTP call into a *.repository.ts and call that from the ViewModel.
+    fix: Pass data through props from the ViewModel instead.
 
+  # forbids (transitive): enforce deep dependency boundaries
   - id: viewmodel-abstracted-from-ui
     description: ViewModels must not depend on Views or UI components, even transitively.
     target: "@/features/**/use*ViewModel"
@@ -102,13 +100,20 @@ rules:
         transitive: true
     fix: Remove UI dependencies from the ViewModel.
 
-  - id: component-no-http-calls
-    description: Shared UI components must not make HTTP calls.
-    target: "@/components/**/*"
+  # forbids + allows: broad prohibition with explicit exceptions
+  - id: feature-isolation
+    description: >-
+      Features must not import from other features directly.
+      Use @/features/shared for any cross-cutting concerns.
+    target: "@/features/**/*"
     forbids:
-      - import: "@/lib/api/client"
-    fix: Lift data fetching into a ViewModel or server component and pass the result as props.
+      - import: "@/features/**"
+    allows:
+      - import: "{{TARGET_DIR}}/**"      # own feature is always fine
+      - import: "@/features/shared/**"   # shared feature is the sanctioned exception
+    fix: Move the shared logic to @/features/shared, or pass data via props and events.
 
+  # forbids + uses: ban one import and require its replacement
   - id: stories-use-nextjs-vite
     description: Stories must import from @storybook/nextjs-vite, not @storybook/react.
     target: "**/*.stories"
