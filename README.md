@@ -1,12 +1,127 @@
 # Deslop
 
-Write any arbitrary architecture as Deslop YAML rules and enforce it across your TypeScript codebase.
+Enforce any architecture across your TypeScript codebase with YAML rules.
 
-## Overview
+Deslop works with **module IDs** — aliased paths like `@/features/home/HomeView` instead of relative ones. Drop rules in `deslop/rules/*.yaml` and run `deslop check`.
 
-Deslop works with **module IDs** — aliased paths like `@/features/home/HomeView` instead of `src/features/home/HomeView.ts`. Rules are placed in `deslop/rules/*.yaml` at the project root. Each file is a **Rulebook**.
+---
 
-## Rulebook structure
+## Quick Start
+
+```bash
+npm install --save-dev @ivy-apps/deslop
+```
+
+Or run without installing:
+
+```bash
+npx @ivy-apps/deslop check .
+```
+
+**Recommended `package.json` scripts:**
+
+```json
+{
+  "scripts": {
+    "deslop": "deslop check .",
+    "deslop:fix": "deslop fix . && npm run lint:fix",
+    "deslop:baseline": "deslop baseline ."
+  }
+}
+```
+
+### Commands
+
+| Command | What it does |
+|---------|-------------|
+| `deslop check <project>` | Report all rule violations |
+| `deslop fix <project>` | Auto-fix violations where possible |
+| `deslop baseline <project>` | Write `deslop/baseline.yaml` to silence current violations |
+
+> **Baseline tip:** use `baseline` for known true positives you're not fixing right now. For false positives, narrow the rule with `exclude` instead.
+
+---
+
+## Example: MVI Architecture Rulebook
+
+The rulebook below enforces the Model-View-Intent pattern across a Next.js feature tree. It demonstrates the full range of Deslop clauses: `uses`, `forbids` (direct and transitive), `exists`, and `allows`.
+
+```yaml
+id: mvi
+name: MVI Architecture
+description: >-
+  Enforces the Model-View-Intent pattern: Containers wire View and ViewModel,
+  Views are pure rendering components, ViewModels hold logic without UI dependencies.
+rules:
+  - id: container-wires-view-and-viewmodel
+    description: The Container wires the View with its ViewModel.
+    target: "@/features/**/{{FileName}}Container"
+    uses:
+      - import: "{{TARGET_DIR}}/{{FileName}}View"
+      - import: "{{TARGET_DIR}}/use{{FileName}}ViewModel"
+    fix: >-
+      Create a consistently named View and useViewModel hook for the feature
+      and wire them in the Container.
+
+  - id: view-has-storybook
+    description: Each View must have a Storybook story.
+    target: "@/features/**/{{FileName}}View"
+    exists:
+      - module: "{{TARGET_DIR}}/{{FileName}}View.stories"
+    fix: Add a Storybook at the same directory for the view.
+
+  - id: view-no-data-layer
+    description: Views are pure rendering. They must not import repositories or call the HTTP client.
+    target: "@/features/**/*View"
+    forbids:
+      - import: "**/*.repository"
+      - import: "@/lib/api/client"
+    fix: Pass data through props from the ViewModel instead.
+
+  - id: viewmodel-has-spec
+    description: Each ViewModel must have a test.
+    target: "@/features/**/use{{FileName}}ViewModel"
+    exists:
+      - module: "{{TARGET_DIR}}/use{{FileName}}ViewModel.spec"
+    fix: Add a spec file in the same directory.
+
+  - id: viewmodel-no-direct-http
+    description: ViewModels must delegate HTTP calls to repositories, not call the client directly.
+    target: "@/features/**/use*ViewModel"
+    forbids:
+      - import: "@/lib/api/client"
+    fix: Move the HTTP call into a *.repository.ts and call that from the ViewModel.
+
+  - id: viewmodel-abstracted-from-ui
+    description: ViewModels must not depend on Views or UI components, even transitively.
+    target: "@/features/**/use*ViewModel"
+    forbids:
+      - import: "**/*View"
+        transitive: true
+      - import: "@/components/**"
+        transitive: true
+    fix: Remove UI dependencies from the ViewModel.
+
+  - id: component-no-http-calls
+    description: Shared UI components must not make HTTP calls.
+    target: "@/components/**/*"
+    forbids:
+      - import: "@/lib/api/client"
+    fix: Lift data fetching into a ViewModel or server component and pass the result as props.
+
+  - id: stories-use-nextjs-vite
+    description: Stories must import from @storybook/nextjs-vite, not @storybook/react.
+    target: "**/*.stories"
+    forbids:
+      - import: "@storybook/react"
+    uses:
+      - import: "@storybook/nextjs-vite"
+    fix: Replace `from '@storybook/react'` with `from '@storybook/nextjs-vite'`.
+```
+
+---
+
+## Rulebook Structure
 
 ```yaml
 id: my-rulebook
@@ -20,12 +135,12 @@ rules:
     fix: How to fix a violation
 ```
 
-Each rulebook require fields: `id`, `name`, `description`, `rules`.
-Each rule requires: `id`, `description`, `target`, `fix`.
+Required on a rulebook: `id`, `name`, `description`, `rules`.
+Required on each rule: `id`, `description`, `target`, `fix`.
 
 ---
 
-## Targeting modules
+## Targeting Modules
 
 ### `target`
 
@@ -38,12 +153,12 @@ target: "@/features/**/*View"   # all View modules
 
 ### `exclude`
 
-Removes modules from the target. Accepts a list of Glob+ patterns.
+Removes modules from the effective target. Accepts a list of Glob+ patterns.
 
 ```yaml
 target: "@/features/**/*"
 exclude:
-  - "**/*.spec"   # skip test files
+  - "**/*.spec"
   - "**/*.stories"
 ```
 
@@ -51,7 +166,7 @@ exclude:
 
 ---
 
-## Glob syntax
+## Glob Syntax
 
 | Pattern | Matches |
 |---------|---------|
@@ -65,41 +180,33 @@ exclude:
 
 ---
 
-## Glob+ — variables in patterns
+## Glob+ — Variables in Patterns
 
-Glob+ extends glob with **casing variables** that capture and transform a name from the target module.
+Glob+ extends glob with **casing variables** that capture and transform a name from the matched target module.
 
 ### Available variables
 
-| Variable | Casing | Example |
-|----------|--------|---------|
-| `{{FileName}}` | PascalCase | `HomeFeature` |
-| `{{fileName}}` | camelCase | `homeFeature` |
-| `{{file-name}}` | kebab-case | `home-feature` |
-| `{{FILE_NAME}}` | CONSTANT_CASE | `HOME_FEATURE` |
+| Variable | Casing | Example (captured: `UserAuth`) |
+|----------|--------|-------------------------------|
+| `{{FileName}}` | PascalCase | `UserAuth` |
+| `{{fileName}}` | camelCase | `userAuth` |
+| `{{file-name}}` | kebab-case | `user-auth` |
+| `{{FILE_NAME}}` | CONSTANT_CASE | `USER_AUTH` |
 
-Variables are available in: `target`, `exclude`, and all clause patterns.
-
-### How casing capture works
-
-When `target` contains a casing variable, the matched text is captured and **all four casings are derived automatically** — you can freely use any of them in clause patterns, regardless of which variable appeared in `target`.
+When `target` contains a casing variable, all four casings are derived automatically — use any of them freely in clause patterns.
 
 **Example:** target `@/features/**/{{FileName}}Container` matches `@/features/home/HomeContainer`.
 - Captured name: `Home`
 - In clause patterns: `{{FileName}}` → `Home`, `{{fileName}}` → `home`, `{{file-name}}` → `home`, `{{FILE_NAME}}` → `HOME`
 
-**Multi-word example:** target matches `@/features/auth/UserAuthContainer`.
-- Captured name: `UserAuth`
-- `{{FileName}}` → `UserAuth`, `{{fileName}}` → `userAuth`, `{{file-name}}` → `user-auth`, `{{FILE_NAME}}` → `USER_AUTH`
-
-The tokenizer splits on `UpperCase` boundaries, `-`, and `_`.
+Variables are available in: `target`, `exclude`, and all clause patterns.
 
 ### `{{TARGET_DIR}}`
 
-Available in clause patterns (not in `target`/`exclude`). Expands to the directory of the matched module.
+Available in clause patterns only. Expands to the directory of the matched module.
 
 ```
-target: @/features/home/HomeContainer
+target matched:  @/features/home/HomeContainer
 {{TARGET_DIR}} → @/features/home
 ```
 
@@ -113,28 +220,49 @@ Prevents the target module from importing something.
 
 ```yaml
 forbids:
-  - import: "@/data/http-client"          # direct import forbidden
+  - import: "@/data/http-client"   # direct import forbidden
   - import: "react"
-    transitive: true                       # indirect imports forbidden too
+    transitive: true               # indirect imports forbidden too
 ```
 
-`transitive: true` checks the entire reachable import graph — if `react` is reachable via any chain, it's a violation.
+`transitive: true` checks the entire reachable import graph — if the module is reachable via any chain, it's a violation.
 
-Use Glob+ variables to make it relative to the target:
+Use Glob+ variables to make patterns relative to the matched target:
 
 ```yaml
 target: "@/features/**/use{{FileName}}ViewModel"
 forbids:
-  - import: "{{TARGET_DIR}}/{{FileName}}View"  # viewmodel must not import its View
+  - import: "{{TARGET_DIR}}/{{FileName}}View"   # viewmodel must not import its View
   - import: "@/**/components/**/*"
 ```
 
-**Forbid a function call:**
+> **Forbid a function call** 🚧
+> ```yaml
+> forbids:
+>   - functional-call: fetch   # not yet enforced
+> ```
+> *Under construction — `functional-call` is parsed but not yet enforced.*
+
+---
+
+### `allows`
+
+Whitelists imports that would otherwise be caught by a `forbids` clause. Use `allows` to carve out exceptions from a broad `forbids` rule.
+
+**Example — a feature may only import from one other feature:**
 
 ```yaml
-forbids:
-  - functional-call: fetch   # disallow calling fetch() directly
+- id: checkout-cross-feature-imports
+  description: Checkout must not depend on other features, except auth.
+  target: "@/features/checkout/**"
+  forbids:
+    - import: "@/features/**"   # no cross-feature imports
+  allows:
+    - import: "@/features/auth/**"   # except: checkout needs the auth session
+  fix: Remove the cross-feature import. Only @/features/auth is allowed.
 ```
+
+---
 
 ### `uses`
 
@@ -142,14 +270,16 @@ Requires the target module to import something.
 
 ```yaml
 uses:
-  - import: "{{TARGET_DIR}}/{{FileName}}StateEvent"  # must directly import
+  - import: "{{TARGET_DIR}}/{{FileName}}StateEvent"   # must directly import
   - import: "{{TARGET_DIR}}/{{FileName}}View"
-    transitive: true                                  # must be in import chain
+    transitive: true                                   # must be in the import chain
 ```
 
-`transitive: true` passes if the import is anywhere in the reachable graph, not just a direct import.
+`transitive: true` passes if the import appears anywhere in the reachable graph, not just as a direct import.
 
-Multiple `uses` entries are all required.
+All `uses` entries are required — a missing import is a violation.
+
+---
 
 ### `exists`
 
@@ -165,69 +295,12 @@ exists:
 
 ---
 
-## `execution-context`
-
-Annotates a rule's target as client-side or server-side code. Optional.
-
-```yaml
-execution-context: client   # or: server
-```
-
----
-
 ## `example`
 
-Optional TypeScript example showing what correct code looks like.
+Optional TypeScript snippet showing what correct code looks like. Used in violation output to guide the fix.
 
 ```yaml
 example: |
   import { HomeStateEvent } from "@/features/home/HomeStateEvent";
   export function HomeContainer() { ... }
-```
-
----
-
-## Complete example
-
-```yaml
-id: feature-architecture
-name: Feature Architecture
-description: Enforces the Container / View / ViewModel pattern
-rules:
-
-  - id: container-wires-view-and-viewmodel
-    description: A Container must import its View and ViewModel from the same directory.
-    target: "@/features/**/{{FileName}}Container"
-    execution-context: client
-    uses:
-      - import: "{{TARGET_DIR}}/{{FileName}}StateEvent"
-      - import: "{{TARGET_DIR}}/use{{FileName}}ViewModel"
-      - import: "{{TARGET_DIR}}/{{FileName}}View"
-        transitive: true
-    fix: Import the StateEvent, ViewModel, and View from {{TARGET_DIR}}.
-
-  - id: viewmodel-no-ui
-    description: ViewModels must not import UI components or use fetch directly.
-    target: "@/features/**/use{{FileName}}ViewModel"
-    execution-context: client
-    forbids:
-      - functional-call: fetch
-      - import: "{{TARGET_DIR}}/{{FileName}}View"
-      - import: "@/**/components/**/*"
-    fix: Move fetch calls to a repository. Move JSX to the View.
-
-  - id: viewmodel-has-spec
-    description: Every ViewModel must have a corresponding spec file.
-    target: "@/features/**/use{{FileName}}ViewModel"
-    exists:
-      - module: "{{TARGET_DIR}}/use{{FileName}}ViewModel.spec"
-    fix: Create use{{FileName}}ViewModel.spec.ts in the same directory.
-
-  - id: data-layer-no-react
-    description: Data layer must not transitively depend on React.
-    target: "@/features/**/data/**"
-    forbids:
-      - import: "react"
-        transitive: true
-    fix: Remove React imports. Move React-dependent code to a ViewModel or Container.
 ```
