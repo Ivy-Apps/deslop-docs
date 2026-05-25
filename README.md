@@ -80,15 +80,52 @@ jobs:
 
 ## How It Works
 
-Deslop works with **module IDs** — the aliased import paths your code already uses, like `@/features/auth/AuthService`, rather than relative file paths. Drop your rules in `deslop/rules/*.yaml` and run `deslop check`.
+You describe your architecture in declarative YAML rulebooks and drop them in `deslop/rules/`. Multiple files are supported — split rules by concern, team, or layer however you like. On every run, Deslop reads all rulebooks and enforces them across your entire codebase.
+
+Rules are concise and self-documenting. A non-engineer can read a rulebook and understand the intended architecture. No plugins to author, no regex to wrestle with — just YAML that says what's allowed and what isn't.
+
+Deslop works with **module IDs** — the aliased import paths your code already uses, like `@/features/auth/AuthService`, rather than relative file paths (not `src/features/auth/AuthService.ts`).
 
 > [!TIP]
 > Make sure your project has a `@/` path alias configured in `tsconfig.json` so Deslop can resolve all modules.
 
-Each rule has a `fix` field — a plain-language description of how to correct the violation. Write it as you would explain the fix to a junior developer: this text is surfaced directly in violation output and can be read by AI agents to auto-remediate issues.
+Each rule has a `fix` field — a plain-language description of how to correct the violation. Write it as you would explain the fix to a junior developer: this text is surfaced directly in violation output and is read by AI agents to auto-remediate issues. The more specific your `fix`, the more useful it is to both humans and agents.
 
 > [!TIP]
 > Browse production-ready example rulebooks for MVI, Clean Architecture, Feature Sliced Design, Next.js App Router, and more in [`deslop/rules/`](./deslop/rules/).
+
+### Why not ESLint or Dependency Cruiser?
+
+ESLint and Dependency Cruiser are great tools — but they weren't built for the AI era. They report violations as raw text with no structured remediation guidance, leaving agents with no clear signal on what to fix or how.
+
+Deslop is different. Every violation surfaces the rule's `fix` field as actionable, LLM-friendly markdown — so agents can read the violation, understand the architectural intent, and apply the correct fix without guessing. Deslop is designed from the ground up for codebases where humans and AI agents collaborate.
+
+Writing and maintaining Deslop rules is also significantly easier:
+
+- **One tool, full coverage** — import boundaries, transitive dependency checks, and quality gates (e.g. every View must have a Storybook story, every Service must have a spec) are all first-class clauses in a single tool; no need to combine multiple third-party plugins that each need upgrading, configuring, and debugging
+- **No plugin authoring** — no AST knowledge, no JavaScript boilerplate, just YAML
+- **Named variables** — `{{FileName}}` and `{{TARGET_DIR}}` let a single rule cover an entire pattern across hundreds of modules
+- **~5 lines per rule** — vs 20–40 lines of JS config or dense regex in alternatives
+- **Self-documenting** — `id`, `description`, and `fix` fields make every rule readable by anyone on the team, including non-engineers
+- **Isolated from build config** — rules live in `deslop/rules/`, separate from your ESLint, TypeScript, and bundler config, so they're easy to find, review, and PR
+
+On top of that, Deslop is built in **Haskell** — giving it the mathematical correctness and speed that JavaScript-based tools cannot match. The feature set is purpose-built for declarative architecture enforcement:
+
+|  | **Deslop** | **ESLint + plugin** | **Dependency Cruiser** |
+|--|--|--|--|
+| **Rule format** | Declarative YAML | JS config objects | Regex-heavy JS/JSON |
+| **Forbid dependencies** | `forbids` | Yes | `forbidden` |
+| **Allow exceptions** | `allows` | Yes | `allowed` |
+| **Require a dependency** | `uses` | No | `required` |
+| **Require companion files** | `exists` | No | No |
+| **Transitive checks** | Yes — `transitive: true` on any rule | No | Limited — `reachable` attr, restricted to path conditions only |
+| **Named path variables** | `{{FileName}}`, `{{TARGET_DIR}}` | No | No |
+| **AI-native** | Yes — `fix` field gives agents and humans structured remediation steps; output is LLM-friendly markdown | No | No |
+| **Dependency graph visualization** | No | No | Yes |
+| **Typical rule length** | ~5 lines of YAML | ~20–40 lines of JS | ~10–20 lines of regex |
+| **Engine** | Haskell | JavaScript | JavaScript |
+
+> Deslop is not a replacement for ESLint, Biome, or other linters — use those alongside it. Deslop focuses on a bigger-picture problem: enforcing the project architecture by analysing the entire module dependency graph, something line-by-line linters are not designed to do.
 
 ---
 
