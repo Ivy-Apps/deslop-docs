@@ -5,12 +5,7 @@
 [![Haskell](https://img.shields.io/badge/Haskell-5e5086?logo=haskell&logoColor=white)](https://www.haskell.org/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-3178c6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 
-Enforce any architecture across your TypeScript codebase with YAML rules.
-
-Deslop works with **module IDs** — aliased paths like `@/features/home/HomeView` instead of relative ones. Drop rules in `deslop/rules/*.yaml` and run `deslop check`.
-
-> [!TIP]
-> Browse production-ready example rulebooks for MVI, Clean Architecture, Feature Sliced Design, Next.js App Router, and more in [`deslop/rules/`](./deslop/rules/).
+Deslop is a deterministic architecture guardrail for TypeScript in the AI era. Define your architectural rules once in YAML (or copy-paste from the examples), and Deslop enforces them on every run. When a rule is violated, Deslop reports exactly what broke and how to fix it — in plain language that both your team and your AI agents can act on.
 
 ---
 
@@ -49,88 +44,117 @@ npx @ivy-apps/deslop check .
 > [!TIP]
 > Use `baseline` for known true positives you're not fixing right now. For false positives, narrow the rule with `exclude` instead.
 
----
+### CI with GitHub Actions
 
-## Example: MVI Architecture Rulebook
-
-The rulebook below enforces the Model-View-Intent pattern across a Next.js feature tree. It demonstrates the full range of Deslop clauses: `uses`, `forbids` (direct and transitive), `exists`, and `allows`.
+Deslop is free for local development. Running it in CI requires a license key — [get one at deslop.dev](https://deslop.dev). Store it as `DESLOP_LICENSE_KEY` in your repository's GitHub Secrets.
 
 ```yaml
-id: mvi
-name: MVI Architecture
+name: Architecture Check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  deslop:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 20
+          cache: npm
+
+      # Assumes Deslop is listed in package.json devDependencies
+      # and "deslop": "deslop check ." is in your scripts
+      - run: npm ci
+
+      - run: npm run deslop
+        env:
+          DESLOP_LICENSE_KEY: ${{ secrets.DESLOP_LICENSE_KEY }}
+```
+
+---
+
+## How It Works
+
+Deslop works with **module IDs** — the aliased import paths your code already uses, like `@/features/auth/AuthService`, rather than relative file paths. Drop your rules in `deslop/rules/*.yaml` and run `deslop check`.
+
+> [!TIP]
+> Make sure your project has a `@/` path alias configured in `tsconfig.json` so Deslop can resolve all modules.
+
+Each rule has a `fix` field — a plain-language description of how to correct the violation. Write it as you would explain the fix to a junior developer: this text is surfaced directly in violation output and can be read by AI agents to auto-remediate issues.
+
+> [!TIP]
+> Browse production-ready example rulebooks for MVI, Clean Architecture, Feature Sliced Design, Next.js App Router, and more in [`deslop/rules/`](./deslop/rules/).
+
+---
+
+## Example: Next.js Layered Architecture
+
+The rulebook below enforces a clean layered architecture for a Next.js app. It demonstrates all Deslop clause types: `forbids` (direct and transitive), `forbids` + `allows`, `uses`, and `exists`.
+
+```yaml
+id: nextjs-layered
+name: Next.js Layered Architecture
 description: >-
-  Enforces the Model-View-Intent pattern: Containers wire View and ViewModel,
-  Views are pure rendering components, ViewModels hold logic without UI dependencies,
-  and features stay isolated from each other.
+  Clean separation between UI, domain, and data.
+  Features stay isolated from each other.
+  Server actions are always authenticated.
 rules:
-  # uses: require specific imports
-  - id: container-wires-view-and-viewmodel
-    description: The Container wires the View with its ViewModel.
-    target: "@/features/**/{{FileName}}Container"
-    uses:
-      - import: "{{TARGET_DIR}}/{{FileName}}View"
-      - import: "{{TARGET_DIR}}/use{{FileName}}ViewModel"
-    fix: >-
-      Create a consistently named View and useViewModel hook for the feature
-      and wire them in the Container.
-
-  # exists: require companion files
-  - id: view-has-storybook
-    description: Each View must have a Storybook story.
-    target: "@/features/**/{{FileName}}View"
-    exists:
-      - module: "{{TARGET_DIR}}/{{FileName}}View.stories"
-    fix: Add a Storybook at the same directory for the view.
-
-  - id: viewmodel-has-spec
-    description: Each ViewModel must have a test.
-    target: "@/features/**/use{{FileName}}ViewModel"
-    exists:
-      - module: "{{TARGET_DIR}}/use{{FileName}}ViewModel.spec"
-    fix: Add a spec file in the same directory.
-
-  # forbids (direct): block specific direct imports
-  - id: view-no-data-layer
-    description: Views are pure rendering. They must not import repositories or call the HTTP client.
-    target: "@/features/**/*View"
-    forbids:
-      - import: "**/*.repository"
-      - import: "@/lib/api/client"
-    fix: Pass data through props from the ViewModel instead.
-
-  # forbids (transitive): enforce deep dependency boundaries
-  - id: viewmodel-abstracted-from-ui
-    description: ViewModels must not depend on Views or UI components, even transitively.
-    target: "@/features/**/use*ViewModel"
-    forbids:
-      - import: "**/*View"
-        transitive: true
-      - import: "@/components/**"
-        transitive: true
-    fix: Remove UI dependencies from the ViewModel.
-
-  # forbids + allows: broad prohibition with explicit exceptions
+  # forbids + allows: feature isolation with a shared exception
   - id: feature-isolation
-    description: >-
-      Features must not import from other features directly.
-      Use @/features/shared for any cross-cutting concerns.
+    description: Features must not import from sibling features.
     target: "@/features/**/*"
     forbids:
       - import: "@/features/**"
     allows:
       - import: "{{TARGET_DIR}}/**"      # own feature is always fine
       - import: "@/features/shared/**"   # shared feature is the sanctioned exception
-    fix: Move the shared logic to @/features/shared, or pass data via props and events.
+    fix: >-
+      Move shared logic to @/features/shared, or pass data via props and events.
 
-  # forbids + uses: ban one import and require its replacement
-  - id: stories-use-nextjs-vite
-    description: Stories must import from @storybook/nextjs-vite, not @storybook/react.
-    target: "**/*.stories"
+  # forbids (transitive): UI components must never touch the DB layer
+  - id: ui-no-db
+    description: UI components must not depend on the DB layer, even transitively.
+    target: "@/components/**"
     forbids:
-      - import: "@storybook/react"
+      - import: "@/server/db/**"
+        transitive: true
+    fix: >-
+      Fetch data in a server action or page component, then pass it as props.
+      UI components must not import anything that reaches into the DB layer.
+
+  # forbids (direct): domain logic stays pure TypeScript
+  - id: domain-no-framework
+    description: Domain logic must not import Next.js or React.
+    target: "@/domain/**"
+    forbids:
+      - import: "next/**"
+      - import: "react"
+    fix: >-
+      Domain logic is plain TypeScript. Move any framework-specific code
+      to the UI layer or a server action.
+
+  # uses: every server action must verify the session
+  - id: action-requires-auth
+    description: Every server action must verify the user session before doing work.
+    target: "@/server/actions/**"
     uses:
-      - import: "@storybook/nextjs-vite"
-    fix: Replace `from '@storybook/react'` with `from '@storybook/nextjs-vite'`.
+      - import: "@/server/auth/session"
+    fix: >-
+      Import getSession from @/server/auth/session at the top of the action
+      and handle the unauthenticated case before proceeding.
+
+  # exists: every domain service must have a unit test
+  - id: domain-service-has-spec
+    description: Every domain service must have a unit test.
+    target: "@/domain/**/*Service"
+    exists:
+      - module: "{{TARGET_DIR}}/{{FileName}}Service.spec"
+    fix: Add a spec file next to the service file.
 ```
 
 ---
