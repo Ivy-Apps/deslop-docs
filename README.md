@@ -159,7 +159,7 @@ rules:
     target: "@/components/**"
     forbids:
       - import: "@/server/db/**"
-        transitive: true
+        transitive: true # indirect imports are also flagged as violation
     fix: >-
       Fetch data in a server action or page component, then pass it as props.
       UI components must not import anything that reaches into the DB layer.
@@ -188,7 +188,7 @@ rules:
   # exists: every domain service must have a unit test
   - id: domain-service-has-spec
     description: Every domain service must have a unit test.
-    target: "@/domain/**/*Service"
+    target: "@/domain/**/{{FileName}}Service"
     exists:
       - module: "{{TARGET_DIR}}/{{FileName}}Service.spec"
     fix: Add a spec file next to the service file.
