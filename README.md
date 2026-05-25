@@ -5,12 +5,7 @@
 [![Haskell](https://img.shields.io/badge/Haskell-5e5086?logo=haskell&logoColor=white)](https://www.haskell.org/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-3178c6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 
-Enforce any architecture across your TypeScript codebase with YAML rules.
-
-Deslop works with **module IDs** — aliased paths like `@/features/home/HomeView` instead of relative ones. Drop rules in `deslop/rules/*.yaml` and run `deslop check`.
-
-> [!TIP]
-> Browse production-ready example rulebooks for MVI, Clean Architecture, Feature Sliced Design, Next.js App Router, and more in [`deslop/rules/`](./deslop/rules/).
+Deslop is a deterministic architecture guardrail for TypeScript in the AI era. Define your architectural rules once in YAML (or copy-paste from the examples), and Deslop enforces them on every run. When a rule is violated, Deslop reports exactly what broke and how to fix it — in plain language that both your team and your AI agents can act on.
 
 ---
 
@@ -49,88 +44,154 @@ npx @ivy-apps/deslop check .
 > [!TIP]
 > Use `baseline` for known true positives you're not fixing right now. For false positives, narrow the rule with `exclude` instead.
 
----
+### CI with GitHub Actions
 
-## Example: MVI Architecture Rulebook
-
-The rulebook below enforces the Model-View-Intent pattern across a Next.js feature tree. It demonstrates the full range of Deslop clauses: `uses`, `forbids` (direct and transitive), `exists`, and `allows`.
+Deslop is free for local development. Running it in CI requires a license key — [get one at deslop.dev](https://deslop.dev). Store it as `DESLOP_LICENSE_KEY` in your repository's GitHub Secrets.
 
 ```yaml
-id: mvi
-name: MVI Architecture
+name: Architecture Check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  deslop:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 20
+          cache: npm
+
+      # Assumes Deslop is listed in package.json devDependencies
+      # and "deslop": "deslop check ." is in your scripts
+      - run: npm ci
+
+      - run: npm run deslop
+        env:
+          DESLOP_LICENSE_KEY: ${{ secrets.DESLOP_LICENSE_KEY }}
+```
+
+---
+
+## How It Works
+
+You describe your architecture in declarative YAML rulebooks and drop them in `deslop/rules/`. Multiple files are supported — split rules by concern, team, or layer however you like. On every run, Deslop reads all rulebooks and enforces them across your entire codebase.
+
+Rules are concise and self-documenting. A non-engineer can read a rulebook and understand the intended architecture. No plugins to author, no regex to wrestle with — just YAML that says what's allowed and what isn't.
+
+Deslop works with **module IDs** — the aliased import paths your code already uses, like `@/features/auth/AuthService`, rather than relative file paths (not `src/features/auth/AuthService.ts`).
+
+> [!TIP]
+> Make sure your project has a `@/` path alias configured in `tsconfig.json` so Deslop can resolve all modules.
+
+Each rule has a `fix` field — a plain-language description of how to correct the violation. Write it as you would explain the fix to a junior developer: this text is surfaced directly in violation output and is read by AI agents to auto-remediate issues. The more specific your `fix`, the more useful it is to both humans and agents.
+
+> [!TIP]
+> Browse production-ready example rulebooks for MVI, Clean Architecture, Feature Sliced Design, Next.js App Router, and more in [`deslop/rules/`](./deslop/rules/).
+
+### Why not ESLint or Dependency Cruiser?
+
+ESLint and Dependency Cruiser are great tools — but they weren't built for the AI era. They report violations as raw text with no structured remediation guidance, leaving agents with no clear signal on what to fix or how.
+
+Deslop is different. Every violation surfaces the rule's `fix` field as actionable, LLM-friendly markdown — so agents can read the violation, understand the architectural intent, and apply the correct fix without guessing. Deslop is designed from the ground up for codebases where humans and AI agents collaborate.
+
+Writing and maintaining Deslop rules is also significantly easier:
+
+- **One tool, full coverage** — import boundaries, transitive dependency checks, and quality gates (e.g. every View must have a Storybook story, every Service must have a spec) are all first-class clauses in a single tool; no need to combine multiple third-party plugins that each need upgrading, configuring, and debugging
+- **No plugin authoring** — no AST knowledge, no JavaScript boilerplate, just YAML
+- **Named variables** — `{{FileName}}` and `{{TARGET_DIR}}` let a single rule cover an entire pattern across hundreds of modules
+- **~5 lines per rule** — vs 20–40 lines of JS config or dense regex in alternatives
+- **Self-documenting** — `id`, `description`, and `fix` fields make every rule readable by anyone on the team, including non-engineers
+- **Isolated from build config** — rules live in `deslop/rules/`, separate from your ESLint, TypeScript, and bundler config, so they're easy to find, review, and PR
+
+On top of that, Deslop is built in **Haskell** — giving it the mathematical correctness and speed that JavaScript-based tools cannot match. The feature set is purpose-built for declarative architecture enforcement:
+
+|  | **Deslop** | **ESLint + plugin** | **Dependency Cruiser** |
+|--|--|--|--|
+| **Rule format** | Declarative YAML | JS config objects | Regex-heavy JS/JSON |
+| **Forbid dependencies** | `forbids` | Yes | `forbidden` |
+| **Allow exceptions** | `allows` | Yes | `allowed` |
+| **Require a dependency** | `uses` | No | `required` |
+| **Require companion files** | `exists` | No | No |
+| **Transitive checks** | Yes — `transitive: true` on any rule | No | Limited — `reachable` attr, restricted to path conditions only |
+| **Named path variables** | `{{FileName}}`, `{{TARGET_DIR}}` | No | No |
+| **AI-native** | Yes — `fix` field gives agents and humans structured remediation steps; output is LLM-friendly markdown | No | No |
+| **Dependency graph visualization** | No | No | Yes |
+| **Typical rule length** | ~5 lines of YAML | ~20–40 lines of JS | ~10–20 lines of regex |
+| **Engine** | Haskell | JavaScript | JavaScript |
+
+> Deslop is not a replacement for ESLint, Biome, or other linters — use those alongside it. Deslop focuses on a bigger-picture problem: enforcing the project architecture by analysing the entire module dependency graph, something line-by-line linters are not designed to do.
+
+---
+
+## Example: Next.js Layered Architecture
+
+The rulebook below enforces a clean layered architecture for a Next.js app. It demonstrates all Deslop clause types: `forbids` (direct and transitive), `forbids` + `allows`, `uses`, and `exists`.
+
+```yaml
+id: nextjs-layered
+name: Next.js Layered Architecture
 description: >-
-  Enforces the Model-View-Intent pattern: Containers wire View and ViewModel,
-  Views are pure rendering components, ViewModels hold logic without UI dependencies,
-  and features stay isolated from each other.
+  Clean separation between UI, domain, and data.
+  Features stay isolated from each other.
+  Server actions are always authenticated.
 rules:
-  # uses: require specific imports
-  - id: container-wires-view-and-viewmodel
-    description: The Container wires the View with its ViewModel.
-    target: "@/features/**/{{FileName}}Container"
-    uses:
-      - import: "{{TARGET_DIR}}/{{FileName}}View"
-      - import: "{{TARGET_DIR}}/use{{FileName}}ViewModel"
-    fix: >-
-      Create a consistently named View and useViewModel hook for the feature
-      and wire them in the Container.
-
-  # exists: require companion files
-  - id: view-has-storybook
-    description: Each View must have a Storybook story.
-    target: "@/features/**/{{FileName}}View"
-    exists:
-      - module: "{{TARGET_DIR}}/{{FileName}}View.stories"
-    fix: Add a Storybook at the same directory for the view.
-
-  - id: viewmodel-has-spec
-    description: Each ViewModel must have a test.
-    target: "@/features/**/use{{FileName}}ViewModel"
-    exists:
-      - module: "{{TARGET_DIR}}/use{{FileName}}ViewModel.spec"
-    fix: Add a spec file in the same directory.
-
-  # forbids (direct): block specific direct imports
-  - id: view-no-data-layer
-    description: Views are pure rendering. They must not import repositories or call the HTTP client.
-    target: "@/features/**/*View"
-    forbids:
-      - import: "**/*.repository"
-      - import: "@/lib/api/client"
-    fix: Pass data through props from the ViewModel instead.
-
-  # forbids (transitive): enforce deep dependency boundaries
-  - id: viewmodel-abstracted-from-ui
-    description: ViewModels must not depend on Views or UI components, even transitively.
-    target: "@/features/**/use*ViewModel"
-    forbids:
-      - import: "**/*View"
-        transitive: true
-      - import: "@/components/**"
-        transitive: true
-    fix: Remove UI dependencies from the ViewModel.
-
-  # forbids + allows: broad prohibition with explicit exceptions
+  # forbids + allows: feature isolation with a shared exception
   - id: feature-isolation
-    description: >-
-      Features must not import from other features directly.
-      Use @/features/shared for any cross-cutting concerns.
+    description: Features must not import from sibling features.
     target: "@/features/**/*"
     forbids:
       - import: "@/features/**"
     allows:
       - import: "{{TARGET_DIR}}/**"      # own feature is always fine
       - import: "@/features/shared/**"   # shared feature is the sanctioned exception
-    fix: Move the shared logic to @/features/shared, or pass data via props and events.
+    fix: >-
+      Move shared logic to @/features/shared, or pass data via props and events.
 
-  # forbids + uses: ban one import and require its replacement
-  - id: stories-use-nextjs-vite
-    description: Stories must import from @storybook/nextjs-vite, not @storybook/react.
-    target: "**/*.stories"
+  # forbids (transitive): UI components must never touch the DB layer
+  - id: ui-no-db
+    description: UI components must not depend on the DB layer, even transitively.
+    target: "@/components/**"
     forbids:
-      - import: "@storybook/react"
+      - import: "@/server/db/**"
+        transitive: true # indirect imports are also flagged as violation
+    fix: >-
+      Fetch data in a server action or page component, then pass it as props.
+      UI components must not import anything that reaches into the DB layer.
+
+  # forbids (direct): domain logic stays pure TypeScript
+  - id: domain-no-framework
+    description: Domain logic must not import Next.js or React.
+    target: "@/domain/**"
+    forbids:
+      - import: "next/**"
+      - import: "react"
+    fix: >-
+      Domain logic is plain TypeScript. Move any framework-specific code
+      to the UI layer or a server action.
+
+  # uses: every server action must verify the session
+  - id: action-requires-auth
+    description: Every server action must verify the user session before doing work.
+    target: "@/server/actions/**"
     uses:
-      - import: "@storybook/nextjs-vite"
-    fix: Replace `from '@storybook/react'` with `from '@storybook/nextjs-vite'`.
+      - import: "@/server/auth/session"
+    fix: >-
+      Import getSession from @/server/auth/session at the top of the action
+      and handle the unauthenticated case before proceeding.
+
+  # exists: every domain service must have a unit test
+  - id: domain-service-has-spec
+    description: Every domain service must have a unit test.
+    target: "@/domain/**/{{FileName}}Service"
+    exists:
+      - module: "{{TARGET_DIR}}/{{FileName}}Service.spec"
+    fix: Add a spec file next to the service file.
 ```
 
 ---
