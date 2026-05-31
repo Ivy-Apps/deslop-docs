@@ -91,7 +91,7 @@ Deslop works with **module IDs** — the aliased import paths your code already 
 
 ## Example: Feature-Sliced (Vertical-Sliced) Architecture
 
-The rulebook shows how to enforce a demo Feature-Sliced architecture. It demonstrates all Deslop clause types: `forbids` (direct and transitive), `allows` (forbids exception), `uses` (requires an import), and `exists` (requires a module to exists in the module graph).
+The rulebook below enforces a demo Feature-Sliced architecture and demonstrates all Deslop clause types: `forbids` (direct and transitive), `allows` (exceptions to forbids), `uses` (requires an import), and `exists` (requires a module to exist in the module graph).
 
 ```yaml
 id: feature-sliced
@@ -122,7 +122,7 @@ rules:
     target: "@/types/**"
     forbids:
       - import: react
-        transitive: true # indirect imports with multiple-hops are aslo banned
+        transitive: true # indirect imports with multiple-hops are also banned
     fix: Remove React dependencies and keep the data models pure.
 
   - id: hooks-has-tests
