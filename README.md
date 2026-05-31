@@ -5,7 +5,7 @@
 [![Haskell](https://img.shields.io/badge/Haskell-5e5086?logo=haskell&logoColor=white)](https://www.haskell.org/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-3178c6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 
-Deslop is a deterministic architecture guardrail for TypeScript in the AI era. Define your architectural rules once in YAML (or copy-paste from the examples), and Deslop enforces them on every run. When a rule is violated, Deslop reports exactly what broke and how to fix it — in plain language that both your team and your AI agents can act on.
+Deslop is a deterministic architecture guardrail for TypeScript in the AI era. Define your architectural rules once in YAML (or copy-paste from the examples), and Deslop enforces them on every run. When a rule is violated, Deslop reports exactly what broke and how to fix it — in plain language that both your team and your AI agents can act on. Check **[deslop.dev](https://deslop.dev)** to learn more.
 
 ---
 
