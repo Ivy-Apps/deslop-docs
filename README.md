@@ -15,12 +15,6 @@ Deslop is a deterministic architecture guardrail for TypeScript in the AI era. D
 npm install --save-dev @ivy-apps/deslop
 ```
 
-Or run without installing:
-
-```bash
-npx @ivy-apps/deslop check .
-```
-
 **Recommended `package.json` scripts:**
 
 ```json
@@ -31,6 +25,12 @@ npx @ivy-apps/deslop check .
     "deslop:baseline": "deslop baseline ."
   }
 }
+```
+
+Or run without installing:
+
+```bash
+npx @ivy-apps/deslop check .
 ```
 
 ### Commands
@@ -47,6 +47,9 @@ npx @ivy-apps/deslop check .
 ### CI with GitHub Actions
 
 Deslop is free for local development. Running it in CI requires a license key — [get one at deslop.dev](https://deslop.dev). Store it as `DESLOP_LICENSE_KEY` in your repository's GitHub Secrets.
+
+<details>
+<summary>Deslop GitHub Action</summary>
 
 ```yaml
 name: Architecture Check
@@ -75,6 +78,7 @@ jobs:
         env:
           DESLOP_LICENSE_KEY: ${{ secrets.DESLOP_LICENSE_KEY }}
 ```
+</details>
 
 ---
 
