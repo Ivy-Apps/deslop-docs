@@ -132,7 +132,7 @@ rules:
     target: "@/hooks/use{{FileName}}"
     exists:
       - module: "{{TARGET_DIR}}/use{{FileName}}.spec"
-    fix: Add a use{{HookName}}.spec.ts test suite in the same directory as the hook.
+    fix: Add a use{{FileName}}.spec.ts test suite in the same directory as the hook.
 
   - id: tests-test-the-module-under-test
     description: Each test suite must import the TS module that it's testing.
