@@ -345,7 +345,13 @@ exists:
 
 ### `fix`
 
-TBD.
+Plain-text instructions telling developers (and AI agents) how to resolve a violation. Deslop prints this message alongside every violation it reports.
+
+```yaml
+fix: Promote shared logic to @/components, @/hooks, @/lib, or an appropriate shared folder.
+```
+
+Keep `fix` actionable — describe what to move, extract, or remove, not just what went wrong.
 
 ### `example`
 
