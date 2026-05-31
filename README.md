@@ -117,13 +117,15 @@ rules:
 
   # @/components, @/hooks, @/types should be feature-agnostic
 
-  - id: no-react-in-types
-    description: src/types must pure data models and free of React dependencies.
-    target: "@/types/**"
+  - id: no-server-in-client
+    description: Client components must not import server-only modules, even transitively.
+    target: "@/components/**"
     forbids:
-      - import: react
-        transitive: true # indirect imports with multiple-hops are also banned
-    fix: Remove React dependencies and keep the data models pure.
+      - import: "**/*.server"
+        transitive: true
+      - import: "@/server/**"
+        transitive: true # a helper that imports a server action is still a violation
+    fix: Move the logic to a Server Component, a server action, or an API route.
 
   - id: hooks-has-tests
     description: Each hook must have unit tests.
