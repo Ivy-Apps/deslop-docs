@@ -27,11 +27,7 @@ npm install --save-dev @ivy-apps/deslop
 }
 ```
 
-Or run without installing:
-
-```bash
-npx @ivy-apps/deslop check .
-```
+> Or run without installing: `npx @ivy-apps/deslop check .`
 
 ### Commands
 
