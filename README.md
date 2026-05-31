@@ -4,8 +4,9 @@
 [![npm downloads](https://img.shields.io/npm/dw/%40ivy-apps%2Fdeslop)](https://www.npmjs.com/package/@ivy-apps/deslop)
 [![Haskell](https://img.shields.io/badge/Haskell-5e5086?logo=haskell&logoColor=white)](https://www.haskell.org/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-3178c6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+[![GitHub Stars](https://img.shields.io/github/stars/Ivy-Apps/deslop?style=social)](https://github.com/Ivy-Apps/deslop)
 
-Deslop is a deterministic architecture guardrail for TypeScript in the AI era. Define your architectural rules once in YAML (or copy-paste from the examples), and Deslop enforces them on every run. When a rule is violated, Deslop reports exactly what broke and how to fix it — in plain language that both your team and your AI agents can act on.
+Deslop is a deterministic architecture guardrail for TypeScript in the AI era. Define your architectural rules once in YAML (or copy-paste from the examples), and Deslop enforces them on every run. When a rule is violated, Deslop reports exactly what broke and how to fix it — in plain language that both your team and your AI agents can act on. Check **[deslop.dev](https://deslop.dev)** to learn more.
 
 ---
 
@@ -13,12 +14,6 @@ Deslop is a deterministic architecture guardrail for TypeScript in the AI era. D
 
 ```bash
 npm install --save-dev @ivy-apps/deslop
-```
-
-Or run without installing:
-
-```bash
-npx @ivy-apps/deslop check .
 ```
 
 **Recommended `package.json` scripts:**
@@ -33,6 +28,8 @@ npx @ivy-apps/deslop check .
 }
 ```
 
+> Or run without installing: `npx @ivy-apps/deslop check .`
+
 ### Commands
 
 | Command | What it does |
@@ -42,11 +39,14 @@ npx @ivy-apps/deslop check .
 | `deslop baseline <project>` | Write `deslop/baseline.yaml` to silence current violations |
 
 > [!TIP]
-> Use `baseline` for known true positives you're not fixing right now. For false positives, narrow the rule with `exclude` instead.
+> Use `baseline` for known true positives you're not fixing right now. For false positives, narrow the rule target with `exclude` instead.
 
 ### CI with GitHub Actions
 
 Deslop is free for local development. Running it in CI requires a license key — [get one at deslop.dev](https://deslop.dev). Store it as `DESLOP_LICENSE_KEY` in your repository's GitHub Secrets.
+
+<details>
+<summary>Deslop GitHub Action</summary>
 
 ```yaml
 name: Architecture Check
@@ -75,6 +75,7 @@ jobs:
         env:
           DESLOP_LICENSE_KEY: ${{ secrets.DESLOP_LICENSE_KEY }}
 ```
+</details>
 
 ---
 
@@ -89,110 +90,78 @@ Deslop works with **module IDs** — the aliased import paths your code already 
 > [!TIP]
 > Make sure your project has a `@/` path alias configured in `tsconfig.json` so Deslop can resolve all modules.
 
-Each rule has a `fix` field — a plain-language description of how to correct the violation. Write it as you would explain the fix to a junior developer: this text is surfaced directly in violation output and is read by AI agents to auto-remediate issues. The more specific your `fix`, the more useful it is to both humans and agents.
+## Example: Feature-Sliced (Vertical-Sliced) Architecture
+
+The rulebook below enforces a demo Feature-Sliced architecture and demonstrates all Deslop clause types: `forbids` (direct and transitive), `allows` (exceptions to forbids), `uses` (requires an import), and `exists` (requires a module to exist in the module graph).
+
+```yaml
+id: feature-sliced
+name: Feature-Sliced Architecture
+description: A demo for Feature-Sliced (Vertical-Sliced) architecture.
+rules:
+  - id: feature-isolation
+    description: Features must not import from other features.
+    target: "@/features/**" # all TS modules in features
+    forbids:
+      - import: "@/features/**" # can't import anything from features
+    allows: # except:
+      - import: "{{TARGET_DIR}}/**" # own feature is always fine
+    fix: >-
+      Promote shared logic to @/components, @/hooks, @/lib or an appropriate shared folder.
+
+  - id: lib-feature-agnostic
+    description: src/lib must not be coupled to specific features.
+    target: "@/lib/**"
+    forbids:
+      - import: "@/features/**"
+    fix: Promote the violating code to @/lib or an appropriate shared folder.
+
+  # @/components, @/hooks, @/types should be feature-agnostic
+
+  - id: no-server-in-client
+    description: Client components must not import server-only modules, even transitively.
+    target: "@/components/**"
+    forbids:
+      - import: "**/*.server"
+        transitive: true
+      - import: "@/server/**"
+        transitive: true # a helper that imports a server action is still a violation
+    fix: Move the logic to a Server Component, a server action, or an API route.
+
+  - id: hooks-has-tests
+    description: Each hook must have unit tests.
+    target: "@/hooks/use{{FileName}}"
+    exists:
+      - module: "{{TARGET_DIR}}/use{{FileName}}.spec"
+    fix: Add a use{{FileName}}.spec.ts test suite in the same directory as the hook.
+
+  - id: tests-test-the-module-under-test
+    description: Each test suite must import the TS module that it's testing.
+    target: "**/{{FileName}}.spec"
+    uses:
+      - import: "{{TARGET_DIR}}/{{FileName}}" 
+    fix: Import the TypeScript module that the test is named after.
+
+  # components/pages has a Storybook using "exists: module"
+
+  - id: no-tests-in-prod
+    description: Production code must never import test utilities, even transitively.
+    target: "**/*"
+    exclude:
+      - "**/*.spec"
+      - "**/*.stories"
+      - "@test/**"
+      - "**/vitest.*"
+    forbids:
+      - import: "@test/**/*"
+        transitive: true
+      - import: "**/*.spec"
+        transitive: true
+    fix: Remove the import. If needed in production, extract to a non-test utility.
+```
 
 > [!TIP]
 > Browse production-ready example rulebooks for MVI, Clean Architecture, Feature Sliced Design, Next.js App Router, and more in [`deslop/rules/`](./deslop/rules/).
-
-### Why not ESLint or Dependency Cruiser?
-
-ESLint and Dependency Cruiser are great tools — but they weren't built for the AI era. They report violations as raw text with no structured remediation guidance, leaving agents with no clear signal on what to fix or how.
-
-Deslop is different. Every violation surfaces the rule's `fix` field as actionable, LLM-friendly markdown — so agents can read the violation, understand the architectural intent, and apply the correct fix without guessing. Deslop is designed from the ground up for codebases where humans and AI agents collaborate.
-
-Writing and maintaining Deslop rules is also significantly easier:
-
-- **One tool, full coverage** — import boundaries, transitive dependency checks, and quality gates (e.g. every View must have a Storybook story, every Service must have a spec) are all first-class clauses in a single tool; no need to combine multiple third-party plugins that each need upgrading, configuring, and debugging
-- **No plugin authoring** — no AST knowledge, no JavaScript boilerplate, just YAML
-- **Named variables** — `{{FileName}}` and `{{TARGET_DIR}}` let a single rule cover an entire pattern across hundreds of modules
-- **~5 lines per rule** — vs 20–40 lines of JS config or dense regex in alternatives
-- **Self-documenting** — `id`, `description`, and `fix` fields make every rule readable by anyone on the team, including non-engineers
-- **Isolated from build config** — rules live in `deslop/rules/`, separate from your ESLint, TypeScript, and bundler config, so they're easy to find, review, and PR
-
-On top of that, Deslop is built in **Haskell** — giving it the mathematical correctness and speed that JavaScript-based tools cannot match. The feature set is purpose-built for declarative architecture enforcement:
-
-|  | **Deslop** | **ESLint + plugin** | **Dependency Cruiser** |
-|--|--|--|--|
-| **Rule format** | Declarative YAML | JS config objects | Regex-heavy JS/JSON |
-| **Forbid dependencies** | `forbids` | Yes | `forbidden` |
-| **Allow exceptions** | `allows` | Yes | `allowed` |
-| **Require a dependency** | `uses` | No | `required` |
-| **Require companion files** | `exists` | No | No |
-| **Transitive checks** | Yes — `transitive: true` on any rule | No | Limited — `reachable` attr, restricted to path conditions only |
-| **Named path variables** | `{{FileName}}`, `{{TARGET_DIR}}` | No | No |
-| **AI-native** | Yes — `fix` field gives agents and humans structured remediation steps; output is LLM-friendly markdown | No | No |
-| **Dependency graph visualization** | No | No | Yes |
-| **Typical rule length** | ~5 lines of YAML | ~20–40 lines of JS | ~10–20 lines of regex |
-| **Engine** | Haskell | JavaScript | JavaScript |
-
-> Deslop is not a replacement for ESLint, Biome, or other linters — use those alongside it. Deslop focuses on a bigger-picture problem: enforcing the project architecture by analysing the entire module dependency graph, something line-by-line linters are not designed to do.
-
----
-
-## Example: Next.js Layered Architecture
-
-The rulebook below enforces a clean layered architecture for a Next.js app. It demonstrates all Deslop clause types: `forbids` (direct and transitive), `forbids` + `allows`, `uses`, and `exists`.
-
-```yaml
-id: nextjs-layered
-name: Next.js Layered Architecture
-description: >-
-  Clean separation between UI, domain, and data.
-  Features stay isolated from each other.
-  Server actions are always authenticated.
-rules:
-  # forbids + allows: feature isolation with a shared exception
-  - id: feature-isolation
-    description: Features must not import from sibling features.
-    target: "@/features/**/*"
-    forbids:
-      - import: "@/features/**"
-    allows:
-      - import: "{{TARGET_DIR}}/**"      # own feature is always fine
-      - import: "@/features/shared/**"   # shared feature is the sanctioned exception
-    fix: >-
-      Move shared logic to @/features/shared, or pass data via props and events.
-
-  # forbids (transitive): UI components must never touch the DB layer
-  - id: ui-no-db
-    description: UI components must not depend on the DB layer, even transitively.
-    target: "@/components/**"
-    forbids:
-      - import: "@/server/db/**"
-        transitive: true # indirect imports are also flagged as violation
-    fix: >-
-      Fetch data in a server action or page component, then pass it as props.
-      UI components must not import anything that reaches into the DB layer.
-
-  # forbids (direct): domain logic stays pure TypeScript
-  - id: domain-no-framework
-    description: Domain logic must not import Next.js or React.
-    target: "@/domain/**"
-    forbids:
-      - import: "next/**"
-      - import: "react"
-    fix: >-
-      Domain logic is plain TypeScript. Move any framework-specific code
-      to the UI layer or a server action.
-
-  # uses: every server action must verify the session
-  - id: action-requires-auth
-    description: Every server action must verify the user session before doing work.
-    target: "@/server/actions/**"
-    uses:
-      - import: "@/server/auth/session"
-    fix: >-
-      Import getSession from @/server/auth/session at the top of the action
-      and handle the unauthenticated case before proceeding.
-
-  # exists: every domain service must have a unit test
-  - id: domain-service-has-spec
-    description: Every domain service must have a unit test.
-    target: "@/domain/**/{{FileName}}Service"
-    exists:
-      - module: "{{TARGET_DIR}}/{{FileName}}Service.spec"
-    fix: Add a spec file next to the service file.
-```
 
 ---
 
@@ -208,6 +177,7 @@ rules:
     target: "@/features/**/*View"
     # ... clauses
     fix: How to fix a violation
+    example: Optional code example
 ```
 
 Required on a rulebook: `id`, `name`, `description`, `rules`.
@@ -374,7 +344,19 @@ exists:
 
 ---
 
-## `example`
+## Metadata
+
+### `fix`
+
+Plain-text instructions telling developers (and AI agents) how to resolve a violation. Deslop prints this message alongside every violation it reports.
+
+```yaml
+fix: Promote shared logic to @/components, @/hooks, @/lib, or an appropriate shared folder.
+```
+
+Keep `fix` actionable — describe what to move, extract, or remove, not just what went wrong.
+
+### `example`
 
 Optional TypeScript snippet showing what correct code looks like. Used in violation output to guide the fix.
 
@@ -383,3 +365,9 @@ example: |
   import { HomeStateEvent } from "@/features/home/HomeStateEvent";
   export function HomeContainer() { ... }
 ```
+
+---
+
+## Comparison to popular alternatives
+
+Check [the comparison table on deslop.dev](https://deslop.dev/#comparison).
