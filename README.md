@@ -89,11 +89,9 @@ Deslop works with **module IDs** — the aliased import paths your code already 
 > [!TIP]
 > Make sure your project has a `@/` path alias configured in `tsconfig.json` so Deslop can resolve all modules.
 
-Each rule has a `fix` field — a plain-language description of how to correct the violation. Write it as you would explain the fix to a junior developer: this text is surfaced directly in violation output and is read by AI agents to auto-remediate issues. The more specific your `fix`, the more useful it is to both humans and agents.
-
 ## Example: Feature-Sliced (Vertical-Sliced) Architecture
 
-TBD: The rulebook below enforces a clean layered architecture for a Next.js app. It demonstrates all Deslop clause types: `forbids` (direct and transitive), `forbids` + `allows`, `uses`, and `exists`.
+The rulebook shows how to enforce a demo Feature-Sliced architecture. It demonstrates all Deslop clause types: `forbids` (direct and transitive), `allows` (forbids exception), `uses` (requires an import), and `exists` (requires a module to exists in the module graph).
 
 ```yaml
 id: feature-sliced
@@ -134,6 +132,13 @@ rules:
       - module: "{{TARGET_DIR}}/use{{FileName}}.spec"
     fix: Add a use{{HookName}}.spec.ts test suite in the same directory as the hook.
 
+  - id: tests-test-the-module-under-test
+    description: Each test suite must import the TS module that it's testing.
+    target: "**/{{FileName}}.spec"
+    uses:
+      - import: "{{TARGET_DIR}}/{{FileName}}" 
+    fix: Import the TypeScript module that the test is named after.
+
   # components/pages has a Storybook using "exists: module"
 
   - id: no-tests-in-prod
@@ -141,7 +146,6 @@ rules:
     target: "**/*"
     exclude:
       - "**/*.spec"
-      - "**/*.test"
       - "**/*.stories"
       - "@test/**"
       - "**/vitest.*"
@@ -149,8 +153,6 @@ rules:
       - import: "@test/**/*"
         transitive: true
       - import: "**/*.spec"
-        transitive: true
-      - import: "**/*.test"
         transitive: true
     fix: Remove the import. If needed in production, extract to a non-test utility.
 ```
